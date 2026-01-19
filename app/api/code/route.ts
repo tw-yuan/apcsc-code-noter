@@ -37,7 +37,7 @@ function validateCodeInput(data: any): { code: string; language: string; title?:
   ];
 
   if (!validLanguages.includes(language.toLowerCase())) {
-    throw new Error('不支援的程式語言');
+    throw new Error(`不支援的程式語言: ${language}`);
   }
 
   return {
@@ -75,14 +75,14 @@ export async function POST(request: NextRequest) {
     }, { status: 201 });
   } catch (error) {
     console.error('創建程式碼片段時發生錯誤:', error);
-    
+
     if (error instanceof Error) {
       return NextResponse.json(
         { error: error.message },
         { status: 400 }
       );
     }
-    
+
     return NextResponse.json(
       { error: '伺服器內部錯誤' },
       { status: 500 }
@@ -95,7 +95,7 @@ export async function GET() {
   try {
     const db = getDatabase();
     const snippets = await db.getAllSnippets();
-    
+
     return NextResponse.json({
       success: true,
       snippets

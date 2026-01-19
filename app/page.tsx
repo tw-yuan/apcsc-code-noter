@@ -6,19 +6,29 @@ import Link from 'next/link';
 import { Code, Share2, Send, Copy } from 'lucide-react';
 import { CodeSnippet } from '@/lib/database';
 // 客戶端動態載入 flourite（避免 SSR 問題）
+// 支援的語言列表（需與後端 API 保持一致）
+const SUPPORTED_LANGUAGES = [
+  'javascript', 'typescript', 'python', 'java', 'cpp', 'csharp', 'php',
+  'ruby', 'go', 'rust', 'swift', 'kotlin', 'html', 'css', 'sql', 'json',
+  'xml', 'yaml', 'markdown', 'bash', 'plaintext'
+];
+
 async function detectLanguage(code: string): Promise<string> {
   try {
     // 動態載入 flourite，僅在客戶端執行
     if (typeof window !== 'undefined') {
       const { default: flourite } = await import('flourite');
       const result = flourite(code, { shiki: true });
-      
-      // 如果偵測結果是 unknown，使用 fallback 規則
-      if (result.language === 'unknown') {
+
+      const detected = result.language.toLowerCase();
+
+      // 如果偵測結果是 unknown，或是偵測到的語言不在支援列表內，使用 fallback 規則
+      if (detected === 'unknown' || !SUPPORTED_LANGUAGES.includes(detected)) {
+        console.log(`Detected '${detected}' which is not supported/unknown, using fallback.`);
         return fallbackDetection(code);
       }
-      
-      return result.language;
+
+      return detected;
     } else {
       // 伺服器端使用簡單的 fallback
       return fallbackDetection(code);
@@ -32,12 +42,12 @@ async function detectLanguage(code: string): Promise<string> {
 // Fallback 偵測邏輯
 function fallbackDetection(code: string): string {
   const firstLine = code.trim().split('\n')[0].toLowerCase();
-  
+
   // Shebang 偵測
   if (firstLine.includes('#!/usr/bin/env python') || firstLine.includes('#!/usr/bin/python')) return 'python';
   if (firstLine.includes('#!/usr/bin/env node') || firstLine.includes('#!/usr/bin/node')) return 'javascript';
   if (firstLine.includes('#!/bin/bash') || firstLine.includes('#!/bin/sh')) return 'bash';
-  
+
   // 簡單的內容偵測
   if (code.includes('<?php')) return 'php';
   if (code.includes('<?xml')) return 'xml';
@@ -47,10 +57,14 @@ function fallbackDetection(code: string): string {
   if (code.includes('function') && code.includes('console.log')) return 'javascript';
   if (code.includes('def ') && code.includes('print(')) return 'python';
   if (code.includes('public class') || code.includes('System.out.println')) return 'java';
-  if (code.includes('#include') && code.includes('std::cout')) return 'cpp';
+  // 加強 C++ 偵測
+  if ((code.includes('#include') && code.includes('iostream')) ||
+    (code.includes('using namespace std')) ||
+    (code.includes('std::cout')) ||
+    (code.includes('#include') && code.includes('<vector>'))) return 'cpp';
   if (code.includes('func ') && code.includes('fmt.Println')) return 'go';
   if (code.includes('fn ') && code.includes('println!')) return 'rust';
-  
+
   // 預設為 javascript
   return 'javascript';
 }
@@ -58,7 +72,7 @@ function fallbackDetection(code: string): string {
 function HomePageContent() {
   const searchParams = useSearchParams();
   const studentId = searchParams.get('id') || '';
-  
+
   const [code, setCode] = useState('');
   const [studentIdInput, setStudentIdInput] = useState(studentId);
   const [submitting, setSubmitting] = useState(false);
@@ -68,7 +82,7 @@ function HomePageContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!code.trim()) {
       alert('請輸入程式碼');
       return;
@@ -83,7 +97,7 @@ function HomePageContent() {
 
     try {
       const detectedLanguage = await detectLanguage(code);
-      
+
       const response = await fetch('/api/code', {
         method: 'POST',
         headers: {
@@ -143,7 +157,7 @@ function HomePageContent() {
           <p className="text-gray-600 mb-6">
             您的程式碼已成功建立，可以透過以下連結分享給他人：
           </p>
-          
+
           <div className="bg-gray-50 rounded-lg p-4 mb-6">
             <div className="flex items-center justify-between">
               <code className="text-sm text-gray-700 break-all">{shareUrl}</code>
