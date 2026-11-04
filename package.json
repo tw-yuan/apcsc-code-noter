@@ -1,6 +1,6 @@
 {
   "name": "code-noter",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "程式碼分享平台",
   "private": true,
   "scripts": {
